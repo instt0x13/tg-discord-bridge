@@ -1,0 +1,186 @@
+# ============================================
+#  СЕКРЕТЫ (самое важное!)
+# ============================================
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+secrets.json
+credentials.json
+serviceAccount*.json
+config.local.*
+
+# ============================================
+#  PYTHON
+# ============================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Сборка / дистрибуция
+build/
+dist/
+sdist/
+wheels/
+develop-eggs/
+downloads/
+eggs/
+.eggs/
+parts/
+var/
+*.egg-info/
+*.egg
+.installed.cfg
+MANIFEST
+*.manifest
+*.spec
+
+# Виртуальные окружения
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.python-version
+
+# Тесты и покрытие
+.pytest_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+htmlcov/
+nosetests.xml
+.hypothesis/
+
+# Линтеры / типизация
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+.pyre/
+.pytype/
+
+# Jupyter / IPython
+.ipynb_checkpoints
+profile_default/
+ipython_config.py
+
+# Базы данных и логи
+*.sqlite3
+*.sqlite
+*.db
+*.log
+logs/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Документация (сборка)
+docs/_build/
+site/
+
+# ============================================
+#  РЕДАКТОРЫ И IDE
+# ============================================
+
+# --- VS Code / Cursor / VSCodium ---
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.history/
+*.code-workspace
+.cursor/
+
+# --- JetBrains (PyCharm, WebStorm, IDEA) ---
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+cmake-build-*/
+atlassian-ide-plugin.xml
+
+# --- Vim / Neovim ---
+*.swp
+*.swo
+*.swn
+*~
+.netrwhist
+Session.vim
+.vim/
+
+# --- Emacs ---
+\#*\#
+.\#*
+*.elc
+auto-save-list
+tramp
+
+# --- Sublime Text ---
+*.sublime-workspace
+*.sublime-project
+*.tmlanguage.cache
+*.tmPreferences.cache
+*.stTheme.cache
+
+# --- Eclipse / PyDev ---
+.project
+.pydevproject
+.settings/
+.metadata/
+
+# --- Прочее ---
+.zed/
+.fleet/
+*.kate-swp
+*.bak
+*.tmp
+*.orig
+
+# ============================================
+#  ОПЕРАЦИОННЫЕ СИСТЕМЫ
+# ============================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+Icon?
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Linux
+.directory
+.Trash-*
+.nfs*
+
+# ============================================
+#  ПРОЧЕЕ
+# ============================================
+.cache/
+tmp/
+temp/
+*.pid
+
+# Repomix
+.repomix/
+repomix-output.*

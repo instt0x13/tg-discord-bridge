@@ -1,0 +1,1 @@
+Простой мост для пересылки постов из Telegram в Discord на Python + aiogram
