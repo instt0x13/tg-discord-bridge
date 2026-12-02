@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import re
 from aiogram import Bot, Dispatcher, types, F
 import aiohttp
 from dotenv import load_dotenv
@@ -20,14 +21,44 @@ if not all([TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID, DISCORD_WEBHOOK_URL]):
 bot = Bot(token=TELEGRAM_BOT_TOKEN)
 dp = Dispatcher()
 
+def format_for_discord(text: str) -> str:
+    """Адаптирует Markdown из Telegram (MarkdownV2) под формат Discord"""
+    if not text:
+        return text
+    
+    # 1. Сначала конвертируем структурные элементы, пока экранирование ещё на месте.
+    
+    # Жирный текст: *текст* -> **текст**
+    # (?<!\\) гарантирует, что мы не трогаем экранированные звёздочки (\*)
+    # (?:\\.|[^*])+ означает: "любой экранированный символ ИЛИ любой символ, кроме *"
+    # Это позволяет корректно обрабатывать текст, внутри которого есть экранированные звёздочки
+    text = re.sub(r'(?<!\\)\*((?:\\.|[^*])+)(?<!\\)\*', r'**\1**', text)
+    
+    # Зачёркнутый текст: ~текст~ -> ~~текст~~
+    # Telegram использует одну тильду, а Discord требует две
+    text = re.sub(r'(?<!\\)~((?:\\.|[^~])+)(?<!\\)~', r'~~\1~~', text)
+    
+    # 2. Убираем экранирование символов, которые Telegram требует экранировать, 
+    # но Discord НЕ требует (и может отобразить слэш буквально, что выглядит грязно).
+    # Мы НАМЕРЕННО не убираем слэш перед ~, *, _, `, так как Discord их понимает, 
+    # и это предотвращает случайное срабатывание форматирования там, где не нужно.
+    text = re.sub(r'\\([#+\-=|{}.!>])', r'\1', text)
+    
+    # 3. Убираем Markdown-обёртку вокруг ссылок на Discord для красивого превью (Embed).
+    # Discord лучше распознаёт "голые" ссылки и разворачивает их в карточки, 
+    # чем обёрнутые в [текст](ссылка).
+    text = re.sub(r'\[(.*?)\]\((https://discord\.com/channels/[^)]+)\)', r'\2', text)
+    text = re.sub(r'\[(.*?)\]\((https://discord\.gg/[^)]+)\)', r'\2', text)
+    
+    return text
 
 async def send_to_discord(message: types.Message):
     """Формирует и отправляет сообщение из Telegram в Discord"""
-    # Берем текст с сохранением HTML-разметки
-    text = message.html_text if message.html_text else (message.text or "")
+    raw_text = message.md_text if message.md_text else (message.text or "")
+    clean_text = format_for_discord(raw_text)
     
     discord_payload = {
-        "content": text,
+        "content": clean_text,
         "username": "Telegram Bridge",
     }
 
