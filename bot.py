@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import os
-from aiogram import Bot, Dispatcher, types
+from aiogram import Bot, Dispatcher, types, F
 import aiohttp
 from dotenv import load_dotenv
 
@@ -53,17 +53,16 @@ async def send_to_discord(message: types.Message):
             logging.error(f"❌ Ошибка сети: {e}")
 
 
-@dp.message()
+@dp.channel_post(F.chat.id == TELEGRAM_CHANNEL_ID)
 async def handle_channel_post(message: types.Message):
-    """Обрабатывает новые сообщения из канала"""
-    # Реагируем только на наш канал
-    if message.chat.id == TELEGRAM_CHANNEL_ID:
-        # Игнорируем служебные сообщения
-        if message.is_automatic_forward or message.service:
-            return
-        
-        logging.info(f"📩 Новый пост в канале, пересылаем...")
-        await send_to_discord(message)
+    """Обрабатывает новые посты конкретно из нашего канала"""
+    # Игнорируем автофорвард сообщений из других каналов
+    if message.is_automatic_forward:
+        logging.info("⏭️ Пропущено сообщение с автофорвардом")
+        return
+    
+    logging.info(f"📩 Пойман новый пост! ID чата: {message.chat.id}, пересылаем...")
+    await send_to_discord(message)
 
 
 async def main():
