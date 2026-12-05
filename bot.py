@@ -109,4 +109,11 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        # Ловим прерывание от Ctrl+C и внутреннюю отмену задач asyncio
+        print("\n👋 Бот корректно остановлен. До встречи!")
+    except Exception as e:
+        # На случай других непредвиденных ошибок при запуске
+        print(f"\n❌ Произошла неожиданная ошибка: {e}")
