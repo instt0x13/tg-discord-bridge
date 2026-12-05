@@ -89,6 +89,7 @@ async def send_to_discord(message: types.Message):
 @dp.channel_post(F.chat.id == TELEGRAM_CHANNEL_ID)
 async def handle_channel_post(message: types.Message):
     """Обрабатывает новые посты конкретно из нашего канала"""
+    # Игнорируем автофорвард сообщений из других каналов
     if message.is_automatic_forward:
         logging.info("⏭️ Пропущено сообщение с автофорвардом")
         return
