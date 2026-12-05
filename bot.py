@@ -21,6 +21,7 @@ if not all([TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID, DISCORD_WEBHOOK_URL]):
 bot = Bot(token=TELEGRAM_BOT_TOKEN)
 dp = Dispatcher()
 
+
 def format_for_discord(text: str) -> str:
     """Адаптирует Markdown из Telegram (MarkdownV2) под формат Discord"""
     if not text:
@@ -51,6 +52,7 @@ def format_for_discord(text: str) -> str:
     text = re.sub(r'\[(.*?)\]\((https://discord\.gg/[^)]+)\)', r'\2', text)
     
     return text
+
 
 async def send_to_discord(message: types.Message):
     """Формирует и отправляет сообщение из Telegram в Discord"""
@@ -87,7 +89,6 @@ async def send_to_discord(message: types.Message):
 @dp.channel_post(F.chat.id == TELEGRAM_CHANNEL_ID)
 async def handle_channel_post(message: types.Message):
     """Обрабатывает новые посты конкретно из нашего канала"""
-    # Игнорируем автофорвард сообщений из других каналов
     if message.is_automatic_forward:
         logging.info("⏭️ Пропущено сообщение с автофорвардом")
         return
