@@ -1,11 +1,12 @@
 import asyncio
 import logging
 from app.core import bot, dp
-from app.routers import bridge
+from app.routers import bridge, admin
 
 def polling_bot():
     # Сборка приложения (подключение зависимостей)
     dp.include_router(bridge)
+    dp.include_router(admin)
     logging.info("🔌 Роутеры подключены")
 
     # Внутренний асинхронный метод запуска
