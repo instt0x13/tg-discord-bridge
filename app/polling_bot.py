@@ -1,7 +1,11 @@
 import asyncio
 import logging
-from app.core import bot, dp
+from aiogram import Bot, Dispatcher
+from app.settings import TELEGRAM_BOT_TOKEN
 from app.routers import bridge, admin
+
+bot = Bot(token=TELEGRAM_BOT_TOKEN)
+dp = Dispatcher()
 
 def polling_bot():
     # Сборка приложения (подключение зависимостей)

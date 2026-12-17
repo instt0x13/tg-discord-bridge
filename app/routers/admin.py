@@ -3,8 +3,6 @@ import aiohttp
 from aiogram import Router, F, types
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
-
-from app.core import bot
 from app.settings import TELEGRAM_CHANNEL_ID, DISCORD_WEBHOOK_URL, ADMIN_USER_ID, TELEGRAM_BOT_TOKEN
 
 admin = Router()
@@ -23,7 +21,7 @@ def get_test_keyboard() -> InlineKeyboardMarkup:
 
 @admin.message(Command("admin"))
 async def cmd_admin(message: types.Message):
-    me = await bot.get_me()
+    me = await message.bot.get_me()
     bot_display_name = f"{me.first_name or me.username} (Admin)"
     
     await message.answer(
@@ -37,9 +35,9 @@ async def cmd_admin(message: types.Message):
 async def test_access(callback: types.CallbackQuery):
     await callback.answer("Проверяю доступ...")
     try:
-        me = await bot.get_me()
-        chat_member = await bot.get_chat_member(chat_id=TELEGRAM_CHANNEL_ID, user_id=me.id)
-        chat_info = await bot.get_chat(TELEGRAM_CHANNEL_ID)
+        me = await callback.bot.get_me()
+        chat_member = await callback.bot.get_chat_member(chat_id=TELEGRAM_CHANNEL_ID, user_id=me.id)
+        chat_info = await callback.bot.get_chat(TELEGRAM_CHANNEL_ID)
         
         status_map = {
             "creator": "👑 Создатель",
@@ -70,7 +68,7 @@ async def test_access(callback: types.CallbackQuery):
 async def test_tg(callback: types.CallbackQuery):
     await callback.answer("Отправляю тест в Telegram...")
     try:
-        await bot.send_message(
+        await callback.bot.send_message(
             chat_id=TELEGRAM_CHANNEL_ID,
             text="🔔 <b>Это тестовое сообщение из админки!</b>\nЕсли вы это видите, бот успешно пишет в канал.",
             parse_mode="HTML"
@@ -82,7 +80,7 @@ async def test_tg(callback: types.CallbackQuery):
 @admin.callback_query(F.data == "test_discord")
 async def test_discord(callback: types.CallbackQuery):
     await callback.answer("Отправляю тест в Discord...")
-    me = await bot.get_me()
+    me = await callback.bot.get_me()
     bot_name = me.first_name or me.username
     
     payload = {
@@ -103,9 +101,9 @@ async def test_discord(callback: types.CallbackQuery):
 async def test_full(callback: types.CallbackQuery):
     await callback.answer("Собираю полный отчет...")
     try:
-        me = await bot.get_me()
-        chat_info = await bot.get_chat(TELEGRAM_CHANNEL_ID)
-        chat_member = await bot.get_chat_member(chat_id=TELEGRAM_CHANNEL_ID, user_id=me.id)
+        me = await callback.bot.get_me()
+        chat_info = await callback.bot.get_chat(TELEGRAM_CHANNEL_ID)
+        chat_member = await callback.bot.get_chat_member(chat_id=TELEGRAM_CHANNEL_ID, user_id=me.id)
         
         status_ok = chat_member.status in ["administrator", "creator"]
         bot_display_name = f"{me.first_name or me.username} Admin"
