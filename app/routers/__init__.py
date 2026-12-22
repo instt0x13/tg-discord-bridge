@@ -1,7 +1,7 @@
-from .bridge import bridge
-from .admin import admin
+from .bridge import router as bridge_router
+from .admin import router as admin_router
 
 __all__ = [
-    "bridge",
-    "admin",
+    "bridge_router",
+    "admin_router",
 ]

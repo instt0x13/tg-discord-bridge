@@ -1,13 +1,21 @@
 import logging
 from aiogram import Router, F, types
-from app.actions import send_to_discord
-from app.settings import TELEGRAM_CHANNEL_ID
+from app.config import settings
+from app.actions.bridge import send_to_discord
 
-bridge = Router()
+router = Router()
 
-@bridge.channel_post(F.chat.id == TELEGRAM_CHANNEL_ID)
+@router.channel_post(F.chat.id == settings.tg_channel_id)
 async def handle_channel_post(message: types.Message):
     """Обрабатывает новые посты конкретно из нашего канала"""
+
+    if settings.tg_channel_id is None:
+            logging.warning(
+                "TG_CHANNEL_ID не задан — обработчик постов из Telegram-канала не настроен. "
+                "Укажите ID канала в .env или переменных окружения (например, -1001234567890)."
+            )
+            return
+
     # Игнорируем автофорвард сообщений из других каналов
     if message.is_automatic_forward:
         logging.info("⏭️ Пропущено сообщение с автофорвардом")

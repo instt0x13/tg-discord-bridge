@@ -1,21 +1,20 @@
 import html
-import aiohttp
 from aiogram import Router, F, types
 from aiogram.filters import Command
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
-from app.settings import ADMIN_USER_ID
-from app.actions import (
+from app.config import settings
+from app.actions.admin import (
     build_full_report,
     check_channel_access,
     send_test_discord,
     send_test_telegram,
 )
 
-admin = Router()
+router = Router()
 
 # Строгий фильтр: роутер реагирует ТОЛЬКО на сообщения и колбэки от админа
-admin.message.filter(F.from_user.id == ADMIN_USER_ID)
-admin.callback_query.filter(F.from_user.id == ADMIN_USER_ID)
+router.message.filter(F.from_user.id == settings.admin_user_id)
+router.callback_query.filter(F.from_user.id == settings.admin_user_id)
 
 def get_test_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
@@ -25,7 +24,7 @@ def get_test_keyboard() -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text="📊 Полный отчет", callback_data="test_full")]
     ])
 
-@admin.message(Command("admin"))
+@router.message(Command("admin"))
 async def cmd_admin(message: types.Message):
     me = await message.bot.get_me()
     bot_display_name = f"{me.first_name or me.username} (Admin)"
@@ -38,28 +37,28 @@ async def cmd_admin(message: types.Message):
     )
 
 
-@admin.callback_query(F.data == "test_access")
+@router.callback_query(F.data == "test_access")
 async def test_access(callback: types.CallbackQuery):
     await callback.answer("Проверяю доступ...")
     text = await check_channel_access(callback.bot)
     await callback.message.edit_text(text, parse_mode="HTML", reply_markup=get_test_keyboard())
 
 
-@admin.callback_query(F.data == "test_tg")
+@router.callback_query(F.data == "test_tg")
 async def test_tg(callback: types.CallbackQuery):
     await callback.answer("Отправляю тест в Telegram...")
     text = await send_test_telegram(callback.bot)
     await callback.message.edit_text(text, parse_mode="HTML", reply_markup=get_test_keyboard())
 
 
-@admin.callback_query(F.data == "test_discord")
+@router.callback_query(F.data == "test_discord")
 async def test_discord(callback: types.CallbackQuery):
     await callback.answer("Отправляю тест в Discord...")
     text = await send_test_discord(callback.bot)
     await callback.message.edit_text(text, parse_mode="HTML", reply_markup=get_test_keyboard())
 
 
-@admin.callback_query(F.data == "test_full")
+@router.callback_query(F.data == "test_full")
 async def test_full(callback: types.CallbackQuery):
     await callback.answer("Собираю полный отчет...")
     report = await build_full_report(callback.bot)

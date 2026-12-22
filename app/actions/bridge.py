@@ -1,11 +1,20 @@
 import logging
 import aiohttp
 from aiogram import types
-from app.settings import DISCORD_WEBHOOK_URL
+from app.config import settings
 from app.utils import format_for_discord
 
 async def send_to_discord(message: types.Message):
     """Формирует и отправляет сообщение из Telegram в Discord"""
+
+    if settings.discord_webhook_url is None:
+        logging.warning(
+            "DISCORD_WEBHOOK_URL не задан — отправка в Discord пропущена. "
+            "Укажите URL вебхука в .env или переменных окружения "
+            "(в Discord: Настройки канала -> Интеграции -> Вебхуки)."
+        )
+        return
+
     raw_text = message.md_text if message.md_text else (message.text or "")
     clean_text = format_for_discord(raw_text)
     
@@ -27,7 +36,7 @@ async def send_to_discord(message: types.Message):
     # Отправляем в Discord
     async with aiohttp.ClientSession() as session:
         try:
-            async with session.post(DISCORD_WEBHOOK_URL, json=discord_payload) as response:
+            async with session.post(settings.discord_webhook_url, json=discord_payload) as response:
                 if response.status in [200, 204]:
                     logging.info("✅ Успешно отправлено в Discord!")
                 else:
