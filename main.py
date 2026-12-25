@@ -2,7 +2,7 @@ import asyncio
 import logging
 import sys
 
-from app.config import settings
+from app.config import generate_admin_otp, settings
 from app.bot import polling_bot
 from helper_console import prompt_for_token
 
@@ -23,10 +23,20 @@ if __name__ == "__main__":
             sys.exit(1)
         
         settings.tg_bot_token = token
-        settings.save()
-        print("✅ Токен успешно сохранён в .env. Запускаю бота...")
-    
+        print("✅ Токен получен.")
+
+    # ДЛЯ ПЕРВИЧНОЙ НАСТРОЙКИ АДМИНКИ
+    if settings.admin_user_id is None:
+        otp = generate_admin_otp()
+
+        print("🚨 РЕЖИМ ПЕРВИЧНОЙ НАСТРОЙКИ (БОТ ЗАБЛОКИРОВАН)")
+        print(f"💡 OTP: {otp} (сгорит после активации)")
+        print("💡 Введи эту команду для получения админки")
+        print(f"👉 Команда для бота: /admin {otp}")
+        input("Скопируй команду и нажми Enter для запуска бота...\n")
+
     # Запуск event loop
+    print("Запускаю бота...")
     try:
         asyncio.run(polling_bot())
     except KeyboardInterrupt:

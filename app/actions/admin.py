@@ -1,94 +1,106 @@
 import html
-import logging
 import aiohttp
-from aiogram import Bot
+from aiogram import Bot, types
+from aiogram.exceptions import TelegramAPIError
 from app.config import settings
+from app.utils import normalize_telegram_chat_id
 
-STATUS_MAP = {
-    "creator": "👑 Создатель",
-    "administrator": "🛡 Администратор",
-    "member": "👤 Участник (НЕ админ! Бот не сможет читать посты!)",
-    "restricted": "🚫 Ограничен",
-    "left": "❌ Не состоит в чате",
-    "kicked": "❌ Забанен"
-}
+class ChatResolutionError(Exception):
+    """Базовое исключение слоя получения ID чата."""
 
-async def check_channel_access(bot: Bot) -> str:
-    """Проверяет права бота в целевом Telegram-канале"""
-    try:
-        me = await bot.get_me()
-        chat_member = await bot.get_chat_member(chat_id=settings.tg_channel_id, user_id=me.id)
-        chat_info = await bot.get_chat(settings.tg_channel_id)
 
-        status_text = STATUS_MAP.get(chat_member.status, chat_member.status)
-        chat_title = html.escape(chat_info.title or "Без названия")
+class InvalidChatFormatError(ChatResolutionError):
+    """Неподдерживаемый или битый формат ввода (пусто, invite-ссылка, мусор)."""
 
-        text = (
-            f"✅ <b>Бот:</b> @{html.escape(me.username)} (ID: <code>{me.id}</code>)\n"
-            f"✅ <b>Чат:</b> {chat_title} (ID: <code>{chat_info.id}</code>)\n"
-            f"🔑 <b>Статус бота в чате:</b> {status_text}\n\n"
-        )
-        if chat_member.status in ["administrator", "creator"]:
-            text += "✅ <b>Отлично!</b> Бот является администратором."
-        else:
-            text += "⚠️ <b>ВНИМАНИЕ:</b> Бот НЕ является администратором! Добавь его в админы канала."
 
-        return text
-    except Exception as e:
-        return f"❌ Ошибка проверки доступа:\n<code>{html.escape(str(e))}</code>"
+class ChatLookupFailedError(ChatResolutionError):
+    """Telegram API не смог резолвить чат (нет доступа, не найден и т.п.)."""
 
-async def build_full_report(bot: Bot) -> str:
-    """Собирает полный диагностический отчет о состоянии системы"""
-    try:
-        me = await bot.get_me()
-        chat_info = await bot.get_chat(settings.tg_channel_id)
-        chat_member = await bot.get_chat_member(chat_id=settings.tg_channel_id, user_id=me.id)
+    def __init__(self, target: str, cause: Exception | None = None):
+        super().__init__(f"Failed to resolve chat: {target}")
+        self.target = target
+        self.__cause__ = cause
 
-        status_ok = chat_member.status in ["administrator", "creator"]
-        bot_display_name = f"{me.first_name or me.username} Admin"
+async def get_chat_id(message: types.Message) -> int:
+    """
+    Возвращает числовой ID чата из пересланного сообщения или текста.
+    При невозможности определить ID выбрасывает ChatResolutionError.
+    """
+    # Вариант 1: Пользователь переслал сообщение
+    if message.forward_from_chat:
+        return message.forward_from_chat.id
 
-        return (
-            "📊 <b>ПОЛНЫЙ ОТЧЕТ О СОСТОЯНИИ СИСТЕМЫ</b>\n\n"
-            f"🤖 <b>Бот:</b> {html.escape(bot_display_name)}\n\n"
-            "1️⃣ <b>Переменные окружения (.env):</b>\n"
-            f"   • TG_BOT_TOKEN: {'✅ Заполнен' if bool(settings.tg_bot_token) else '❌ Пуст'}\n"
-            f"   • TG_CHANNEL_ID: {'✅ Заполнен' if bool(settings.tg_channel_id) else '❌ Пуст'} (<code>{html.escape(str(settings.tg_channel_id))}</code>)\n"
-            f"   • DISCORD_WEBHOOK_URL: {'✅ Заполнен' if bool(settings.discord_webhook_url) else '❌ Пуст'}\n\n"
-            "2️⃣ <b>Информация о боте:</b>\n"
-            f"   • Имя: {html.escape(me.first_name or 'N/A')}\n"
-            f"   • Username: @{html.escape(me.username or 'N/A')}\n"
-            f"   • ID: <code>{me.id}</code>\n\n"
-            "3️⃣ <b>Информация о чате:</b>\n"
-            f"   • Название: {html.escape(chat_info.title or 'N/A')}\n"
-            f"   • ID: <code>{chat_info.id}</code>\n"
-            f"   • Тип: {html.escape(chat_info.type)}\n\n"
-            "4️⃣ <b>Права доступа:</b>\n"
-            f"   • Статус: <code>{html.escape(chat_member.status)}</code>\n"
-            f"   • {'✅ <b>БОТ ЯВЛЯЕТСЯ АДМИНИСТРАТОРОМ (ГОТОВ К РАБОТЕ)</b>' if status_ok else '❌ <b>БОТ НЕ ЯВЛЯЕТСЯ АДМИНИСТРАТОРОМ!</b>'}\n"
-        )
-    except Exception as e:
-        return f"❌ Ошибка при сборе отчета:\n<code>{html.escape(str(e))}</code>"
+    # Вариант 2: Пользователь прислал текст
+    if message.text:
+        normalized = normalize_telegram_chat_id(message.text)
+
+        if normalized is None:
+            raise InvalidChatFormatError(message.text.strip())
+
+        if isinstance(normalized, int):
+            return normalized
+
+        # normalized — нормализованный '@username', резолвим через API
+        try:
+            chat = await message.bot.get_chat(normalized)
+        except TelegramAPIError as exc:
+            raise ChatLookupFailedError(normalized, cause=exc) from exc
+
+        return chat.id
+
+    raise InvalidChatFormatError("empty_or_unsupported_message")
+
+
+async def build_diagnostics_text(bot: Bot) -> str:
+    """Единый текстовый отчет: базовые настройки + опциональные проверки при наличии данных."""
+    token_ok = bool(settings.tg_bot_token)
+    channel_id = settings.tg_channel_id
+    webhook_ok = bool(settings.discord_webhook_url)
+    admin_id = settings.admin_user_id
+
+    lines = [
+        "⚙️ <b>Настройки системы:</b>",
+        f"• Токен: {'✅' if token_ok else '❌ Пуст'}",
+        f"• Канал/чат: {f'✅ <code>{html.escape(str(channel_id))}</code>' if channel_id else '❌ Не задан'}",
+        f"• Discord webhook: {'✅' if webhook_ok else '❌ Пуст'}",
+        f"• Admin ID: {f'✅ <code>{admin_id}</code>' if admin_id else '❌ Не назначен'}",
+    ]
+
+    if channel_id:
+        lines.append("")
+        lines.append("📡 <b>Канал и права:</b>")
+        try:
+            me = await bot.get_me()
+            chat_info = await bot.get_chat(channel_id)
+            member = await bot.get_chat_member(chat_id=channel_id, user_id=me.id)
+
+            title = html.escape(chat_info.title or chat_info.username or "N/A")
+            is_admin = member.status in {"administrator", "creator"}
+            role = "админ" if is_admin else member.status
+
+            lines.extend([
+                f"• Бот: @{html.escape(me.username or str(me.id))}",
+                f"• Чат: {title} (<code>{chat_info.id}</code>, {html.escape(chat_info.type)})",
+                f"• Доступ: {'✅' if is_admin else '❌'} <code>{html.escape(role)}</code>",
+            ])
+        except TelegramAPIError as exc:
+            lines.append(f"• ❌ Ошибка API: <code>{html.escape(str(exc))}</code>")
+
+    return "\n".join(lines)
+
 
 async def send_test_discord(bot: Bot) -> str:
-    """Отправляет тестовое сообщение через Discord Webhook. Возвращает (текст_ответа, parse_mode)"""
-
-    if settings.discord_webhook_url is None:
-        logging.warning(
-            "DISCORD_WEBHOOK_URL не задан — отправка тестового сообщения в Discord пропущена. "
-            "Укажите URL вебхука в .env или переменных окружения "
-        )
-        return
+    if not settings.discord_webhook_url:
+        return "❌ DISCORD_WEBHOOK_URL не задан. Сначала настрой его в '⚙️ Настройки'."
 
     me = await bot.get_me()
-    bot_name = me.first_name or me.username
-
     payload = {
-        "content": f"🔔 **Тест из админки: {bot_name}**\nЕсли вы это видите, Webhook работает корректно.",
-        "username": f"{bot_name} (Admin)"
+        "content": f"🔔 **Тест из админки: {me.first_name or me.username}**\nЕсли вы это видите, Webhook работает корректно.",
+        "username": f"{me.first_name or me.username} (Admin)"
     }
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.post(settings.discord_webhook_url, json=payload) as response:
+            async with session.post(str(settings.discord_webhook_url), json=payload) as response:
                 if response.status in [200, 204]:
                     return "✅ Тестовое сообщение успешно отправлено в Discord!"
                 body = html.escape(await response.text())
@@ -96,15 +108,10 @@ async def send_test_discord(bot: Bot) -> str:
     except Exception as e:
         return f"❌ Ошибка сети при отправке в Discord:\n<code>{html.escape(str(e))}</code>"
 
-async def send_test_telegram(bot: Bot) -> str:
-    """Отправляет тестовое сообщение в Telegram-канал"""
 
-    if settings.tg_channel_id is None:
-        logging.warning(
-            "TG_CHANNEL_ID не задан — отправка тестового сообщения в чат пропущена. "
-            "Укажите id чата в .env или переменных окружения "
-        )
-        return
+async def send_test_telegram(bot: Bot) -> str:
+    if not settings.tg_channel_id:
+        return "❌ TG_CHANNEL_ID не задан. Сначала настрой его в '⚙️ Настройки'."
 
     try:
         await bot.send_message(

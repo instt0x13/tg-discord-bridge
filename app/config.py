@@ -1,5 +1,7 @@
 import re
 from pathlib import Path
+import secrets
+import string
 from typing import Annotated, Any
 
 from pydantic import Field, HttpUrl, SecretStr, field_validator
@@ -14,6 +16,30 @@ _DISCORD_WEBHOOK_HOSTS = {
     "discordapp.com",
 }
 
+# =================================
+# 🔒 РАБОТА С ОДНОРАЗОВЫМ ПАРОЛЕМ
+# =================================
+_admin_otp: str | None = None
+
+def generate_admin_otp() -> str:
+    """Генерирует криптографически стойкий одноразовый пароль (8 символов)."""
+    global _admin_otp
+    if settings.admin_user_id is not None:
+        raise RuntimeError("Администратор уже назначен. Генерация OTP невозможна.")
+    
+    alphabet = string.ascii_uppercase + string.digits
+    _admin_otp = ''.join(secrets.choice(alphabet) for _ in range(8))
+    return _admin_otp
+
+def get_admin_otp() -> str | None:
+    """Возвращает текущий OTP, если он существует."""
+    return _admin_otp
+
+def clear_admin_otp() -> None:
+    """Безвозвратно уничтожает OTP после успешной активации."""
+    global _admin_otp
+    _admin_otp = None
+# ==========================================
 
 def _strip_empty(value: object) -> object:
     if isinstance(value, str):
