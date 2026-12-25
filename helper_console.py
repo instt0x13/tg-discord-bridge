@@ -1,7 +1,23 @@
-import re
 import sys
 import getpass
-from pydantic import SecretStr
+
+
+def colorize(text: str, color: str = "green", bold: bool = False) -> str:
+    """Окрашивает текст в терминале."""
+    colors = {
+        "red": "\033[31m",
+        "green": "\033[32m",
+        "yellow": "\033[33m",
+        "blue": "\033[34m",
+        "cyan": "\033[36m",
+        "white": "\033[37m",
+    }
+    
+    code = colors.get(color, "")
+    bold_code = "\033[1m" if bold else ""
+    reset = "\033[0m"
+    
+    return f"{bold_code}{code}{text}{reset}"
 
 
 def input_masked(prompt: str, mask: str = "•") -> str:
@@ -63,28 +79,3 @@ def input_masked(prompt: str, mask: str = "•") -> str:
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
 
     return "".join(chars)
-
-
-def prompt_for_token() -> SecretStr | None:
-    """Запрашивает токен у пользователя с валидацией. Возвращает SecretStr или None при выходе."""
-    print("⚠️ Токен не найден в файле .env!")
-    print("💡 Подсказка: зайди в @BotFather в Telegram, создай бота или выбери существующего, скопируй токен.")
-    
-    while True:
-        token_input = input_masked("👉 Введи токен бота (или 'exit', чтобы сдаться): ").strip()
-        
-        if token_input.lower() in ('exit', 'выход', 'q', 'quit'):
-            print("❌ Без токена я работать не буду.")
-            return None
-        
-        if not token_input:
-            print("⚠️ Пустая строка — это не токен. Попробуй ещё раз.")
-            continue
-        
-        if not re.match(r"^\d{6,12}:[A-Za-z0-9_-]{30,}$", token_input):
-            print("⚠️ Этот токен выглядит подозрительно.")
-            print("  Он должен быть в формате 123456789:ABCdef...")
-            print("  Убедись, что скопировал всё, включая цифры до двоеточия.")
-            continue
-        
-        return SecretStr(token_input)
