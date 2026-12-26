@@ -17,48 +17,54 @@ def setup_logging():
         force=True
     )
 
+
+def interactive_setup():
+    if settings.tg_bot_token is None:
+        print("\n[⚠️ Токен не найден в файле .env или окружении]")
+        print("   Зайди в @BotFather в Telegram, создай бота")
+        print("   или выбери существующего, скопируй токен.")
+        print("   Введи токен бота (\"Ctrl-C\" чтобы выйти).")
+
+        while True:
+            token_input = input_masked("   > ").strip()
+            
+            if not token_input:
+                print("   Пустая строка...")
+                continue
+            
+            if not re.match(r"^\d{6,12}:[A-Za-z0-9_-]{30,}$", token_input):
+                print("   Он должен быть в формате 123456789:ABCdef...")
+                continue
+            
+            token = SecretStr(token_input)
+            break
+        
+        settings.tg_bot_token = token
+        print("   Токен получен...")
+
+    # ДЛЯ ПЕРВИЧНОЙ НАСТРОЙКИ АДМИНКИ
+    if settings.admin_user_id is None:
+        otp = generate_admin_otp()
+
+        print("\n[⚠️ Для управления ботом, нужен админ]")
+        print("   Чтобы получить админку, отправь боту_")
+        command = colorize(f"/admin {otp}", color="yellow", bold=True)
+        print(f"   эту команду: {command}")
+        
+        try:
+            input("   Нажми Enter для запуска бота...")
+        except KeyboardInterrupt:
+            print()
+            raise KeyboardInterrupt
+
+
 if __name__ == "__main__":
+    # Настройка логов
     setup_logging()
-    
+
+    # Интерактивная настройка бота и админки
     try:
-        if settings.tg_bot_token is None:
-            print("\n[⚠️ Токен не найден в файле .env или окружении]")
-            print("   Зайди в @BotFather в Telegram, создай бота")
-            print("   или выбери существующего, скопируй токен.")
-            print("   Введи токен бота (\"Ctrl-C\" чтобы выйти).")
-
-            while True:
-                token_input = input_masked("   > ").strip()
-                
-                if not token_input:
-                    print("   Пустая строка...")
-                    continue
-                
-                if not re.match(r"^\d{6,12}:[A-Za-z0-9_-]{30,}$", token_input):
-                    print("   Он должен быть в формате 123456789:ABCdef...")
-                    continue
-                
-                token = SecretStr(token_input)
-                break
-            
-            settings.tg_bot_token = token
-            print("   Токен получен...")
-
-        # ДЛЯ ПЕРВИЧНОЙ НАСТРОЙКИ АДМИНКИ
-        if settings.admin_user_id is None:
-            otp = generate_admin_otp()
-
-            print("\n[⚠️ Для управления ботом, нужен админ]")
-            print("   Чтобы получить админку, отправь боту_")
-            command = colorize(f"/admin {otp}", color="yellow", bold=True)
-            print(f"   эту команду: {command}")
-            
-            try:
-                input("   Нажми Enter для запуска бота...")
-            except KeyboardInterrupt:
-                print()
-                raise KeyboardInterrupt
-
+        interactive_setup()
     except KeyboardInterrupt:
         print("\n...отменено пользователем.")
         sys.exit(1)
