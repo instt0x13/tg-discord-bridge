@@ -1,58 +1,14 @@
 import asyncio
 import re
-from dataclasses import dataclass
-from typing import Literal
 
-import aiohttp
 from pydantic import SecretStr
-from aiogram import Bot
-from aiogram.exceptions import (
-    TelegramNetworkError,
-    TelegramAPIError,
-    TelegramUnauthorizedError,
-)
 
+from app.bot import validate_token
 from app.config import generate_admin_otp, settings
 from helper_console import colorize, input_masked
 
-TokenStatus = Literal["valid", "invalid", "network_error", "protocol_error"]
+
 _TOKEN_RE = re.compile(r"^\d{6,12}:[A-Za-z0-9_-]{30,}$")
-
-
-@dataclass(frozen=True)
-class TokenValidationResult:
-    status: TokenStatus
-    username: str | None = None
-    error: str | None = None
-
-
-async def validate_token(token: str, timeout: float = 5.0) -> TokenValidationResult:
-    """Проверяет токен через aiogram Bot.get_me() без побочных эффектов в консоли."""
-    bot = Bot(token=token)
-    try:
-        me = await asyncio.wait_for(bot.get_me(), timeout=timeout)
-        return TokenValidationResult(
-            status="valid",
-            username=me.username
-            )
-    except TelegramUnauthorizedError as e:
-        return TokenValidationResult(
-            status="invalid",
-            error=str(e) or "Unauthorized (401)",
-        )
-    except TelegramAPIError as e:
-        return TokenValidationResult(
-            status="protocol_error",
-            error=str(e) or e.__class__.__name__,
-        )
-    except (TelegramNetworkError, aiohttp.ClientError, TimeoutError) as e:
-        return TokenValidationResult(
-            status="network_error",
-            error=str(e) or e.__class__.__name__,
-        )
-    finally:
-        await bot.session.close()
-
 
 def _prompt_valid_token() -> SecretStr:
     print("\n[⚠️ Токен не найден в файле .env или окружении]")
